@@ -1,5 +1,21 @@
 """A small password strength checker with a local common-password blacklist."""
 
+from dataclasses import dataclass
+from typing import Tuple
+
+
+@dataclass(frozen=True)
+class PasswordAssessment:
+    """Detailed result from the local password checks."""
+
+    score: int
+    strength: str
+    is_common: bool
+    meets_minimum_length: bool
+    has_digit: bool
+    has_symbol: bool
+    recommendations: Tuple[str, ...]
+
 
 def length_score(password: str) -> int:
     """Return 0..2 based on length."""
@@ -45,22 +61,50 @@ def is_common_password(password: str) -> bool:
     return password.lower() in COMMON_PASSWORDS
 
 
-def strength(password: str) -> str:
-    """Return 'weak', 'medium' or 'strong'.
+def assess_password(password: str) -> PasswordAssessment:
+    """Return a score, strength label, check results, and actionable recommendations.
 
     A password that hits the common-password blacklist is always downgraded
-    to 'weak', regardless of length / digit / symbol score.
+    to 'weak', regardless of length / digit / symbol score. The score still
+    reflects only the length, digit, and symbol checks.
     """
-    if is_common_password(password):
-        return "weak"
     score = length_score(password)
-    if has_digit(password):
+    digit_present = has_digit(password)
+    symbol_present = has_symbol(password)
+    common = is_common_password(password)
+    if digit_present:
         score += 1
-    if has_symbol(password):
+    if symbol_present:
         score += 1
-    if score <= 1:
-        return "weak"
-    if score <= 3:
-        return "medium"
-    return "strong"
+    if common or score <= 1:
+        level = "weak"
+    elif score <= 3:
+        level = "medium"
+    else:
+        level = "strong"
+
+    recommendations = []
+    if common:
+        recommendations.append("Avoid this common password.")
+    if len(password) < 12:
+        recommendations.append("Use at least 12 characters.")
+    if not digit_present:
+        recommendations.append("Add a digit.")
+    if not symbol_present:
+        recommendations.append("Add a symbol.")
+
+    return PasswordAssessment(
+        score=score,
+        strength=level,
+        is_common=common,
+        meets_minimum_length=len(password) >= 8,
+        has_digit=digit_present,
+        has_symbol=symbol_present,
+        recommendations=tuple(recommendations),
+    )
+
+
+def strength(password: str) -> str:
+    """Return 'weak', 'medium' or 'strong' using the existing scoring rules."""
+    return assess_password(password).strength
 #（注：内容由AI生成）

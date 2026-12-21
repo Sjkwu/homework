@@ -5,6 +5,7 @@ from pwdcheck import (
     has_symbol,
     strength,
     is_common_password,
+    assess_password,
 )
 
 
@@ -53,4 +54,43 @@ def test_strength_downgraded_by_blacklist():
     # length=11 -> length_score=1, has_digit -> +1,
     # no symbol -> total 2 => would be "medium". The blacklist must force "weak".
     assert strength("Password123") == "weak"
+
+
+def test_assess_password_reports_score_checks_and_recommendations():
+    result = assess_password("short1")
+
+    assert result.score == 1
+    assert result.strength == "weak"
+    assert result.is_common is False
+    assert result.meets_minimum_length is False
+    assert result.has_digit is True
+    assert result.has_symbol is False
+    assert result.recommendations == (
+        "Use at least 12 characters.",
+        "Add a symbol.",
+    )
+
+
+def test_assess_password_preserves_boundaries_and_blacklist_downgrade():
+    assert assess_password("1234567").meets_minimum_length is False
+    assert assess_password("12345678").meets_minimum_length is True
+    assert assess_password("abcdefghijkl").score == 2
+    assert assess_password("Password123").is_common is True
+    assert assess_password("Password123").strength == "weak"
+
+
+def test_strength_keeps_existing_score_thresholds():
+    assert strength("a" * 7) == "weak"
+    assert strength("a" * 8) == "weak"
+    assert strength("a" * 11 + "1") == "medium"
+    assert strength("a" * 12) == "medium"
+    assert strength("abcdefghijkl1!") == "strong"
+
+
+def test_assess_password_strong_password_has_no_recommendations():
+    result = assess_password("abcdefghijkl1!")
+
+    assert result.score == 4
+    assert result.strength == "strong"
+    assert result.recommendations == ()
 #（注：内容由AI生成）
