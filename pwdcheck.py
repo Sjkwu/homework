@@ -1,5 +1,8 @@
 """A small password strength checker with a local common-password blacklist."""
 
+import getpass
+import sys
+import warnings
 from dataclasses import dataclass
 from typing import Tuple
 
@@ -107,4 +110,30 @@ def assess_password(password: str) -> PasswordAssessment:
 def strength(password: str) -> str:
     """Return 'weak', 'medium' or 'strong' using the existing scoring rules."""
     return assess_password(password).strength
+
+
+def main() -> None:
+    """Prompt for a password without echoing it and print its local assessment."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("Password to assess: ")
+    except getpass.GetPassWarning:
+        print(
+            "Secure password input is unavailable; assessment cancelled.",
+            file=sys.stderr,
+        )
+        return
+    assessment = assess_password(password)
+    print("Strength: {} (score {}/4)".format(assessment.strength, assessment.score))
+    if assessment.recommendations:
+        print("Recommendations:")
+        for recommendation in assessment.recommendations:
+            print("- {}".format(recommendation))
+    else:
+        print("No additional weaknesses found by this basic checker.")
+
+
+if __name__ == "__main__":
+    main()
 #（注：内容由AI生成）

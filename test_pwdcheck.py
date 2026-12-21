@@ -1,4 +1,6 @@
 """Existing tests for the baseline pwdcheck module."""
+import pwdcheck
+import warnings
 from pwdcheck import (
     length_score,
     has_digit,
@@ -93,4 +95,52 @@ def test_assess_password_strong_password_has_no_recommendations():
     assert result.score == 4
     assert result.strength == "strong"
     assert result.recommendations == ()
+
+
+def test_main_hides_password_and_prints_assessment(monkeypatch, capsys):
+    password = "private"
+    prompts = []
+
+    def fake_getpass(prompt):
+        prompts.append(prompt)
+        return password
+
+    monkeypatch.setattr(pwdcheck.getpass, "getpass", fake_getpass)
+
+    pwdcheck.main()
+
+    output = capsys.readouterr().out
+    assert prompts == ["Password to assess: "]
+    assert "Strength: weak" in output
+    assert "Use at least 12 characters." in output
+    assert password not in output
+
+
+def test_main_reports_no_additional_weaknesses(monkeypatch, capsys):
+    monkeypatch.setattr(
+        pwdcheck.getpass,
+        "getpass",
+        lambda prompt: "abcdefghijkl1!",
+    )
+
+    pwdcheck.main()
+
+    output = capsys.readouterr().out
+    assert "Strength: strong (score 4/4)" in output
+    assert "No additional weaknesses found by this basic checker." in output
+
+
+def test_main_cancels_when_hidden_input_is_unavailable(monkeypatch, capsys):
+    def insecure_getpass(prompt):
+        warnings.warn("echo fallback", pwdcheck.getpass.GetPassWarning)
+        return "private"
+
+    monkeypatch.setattr(pwdcheck.getpass, "getpass", insecure_getpass)
+
+    pwdcheck.main()
+
+    output = capsys.readouterr()
+    assert "assessment cancelled" in output.err
+    assert "private" not in output.out
+    assert "private" not in output.err
 #（注：内容由AI生成）
